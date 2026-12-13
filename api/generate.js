@@ -186,7 +186,6 @@ const RESPONSE_SCHEMA = {
 };
 
 export default async function handler(req, res) {
-  // Header CORS aman
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -196,12 +195,13 @@ export default async function handler(req, res) {
   }
 
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "Metode tidak diizinkan. Gunakan POST." });
+    return res.status(405).json({ success: false, error: "Metode tidak diizinkan. Gunakan POST." });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return res.status(500).json({
+      success: false,
       error: "Konfigurasi server belum lengkap: GEMINI_API_KEY tidak ditemukan di Environment Variables Vercel."
     });
   }
@@ -219,6 +219,7 @@ export default async function handler(req, res) {
 
     if (!mataPelajaran || !topikMateri || !faseKelas) {
       return res.status(400).json({
+        success: false,
         error: "Kolom Fase/Kelas, Mata Pelajaran, dan Topik/Materi Pokok wajib diisi."
       });
     }
@@ -246,27 +247,29 @@ Pastikan array "pengalaman_belajar" memiliki tepat ${totalPertemuan} item pertem
       config: {
         systemInstruction: SYSTEM_INSTRUCTION,
         responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA,
-        temperature: 0.4
+        responseSchema: RESPONSE_SCHEMA
       }
     });
-     
+
     const rawText = response.text;
     if (!rawText) {
-      throw new Error("Respons kosong dari Gemini API.");
+      throw new Error("Respons kosong dari model gemini-3.5-flash-lite.");
     }
 
     const parsedData = JSON.parse(rawText);
     return res.status(200).json({ success: true, data: parsedData });
 
   } catch (error) {
-    console.error("Error Gemini API:", error);
-    const statusCode = error?.status || 500;
-    const message =
+    console.error("Gemini SDK Error:", error);
+    const statusCode = Number.isInteger(error?.status) ? error.status : 500;
+    const errorMessage =
       statusCode === 429
-        ? "Batas kuota permintaan Gemini API tercapai (Rate Limit). Silakan tunggu beberapa saat dan coba lagi."
-        : error?.message || "Terjadi kesalahan pada server saat menghasilkan modul ajar.";
+        ? "Kuota permintaan Gemini API sementara penuh (Rate Limit 429). Silakan tunggu 15-30 detik lalu coba lagi."
+        : error?.message || "Terjadi kesalahan internal saat menghubungi Gemini API.";
 
-    return res.status(statusCode).json({ success: false, error: message });
+    return res.status(statusCode).json({
+      success: false,
+      error: errorMessage
+    });
   }
 }
