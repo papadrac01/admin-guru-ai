@@ -250,7 +250,7 @@ Pastikan array "pengalaman_belajar" memiliki tepat ${totalPertemuan} item pertem
         temperature: 0.4
       }
     });
-
+     
     const rawText = response.text;
     if (!rawText) {
       throw new Error("Respons kosong dari Gemini API.");
